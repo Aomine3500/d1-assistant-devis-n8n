@@ -1,0 +1,138 @@
+{
+  "name": "D1 – Rapport du soir",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 22
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -352,
+        -96
+      ],
+      "id": "5e62f4d8-ff4c-4a1b-9fb0-4605913ea3c1",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "Catalogue_D1"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "VOTRE_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Suivi_D1"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -128,
+        -96
+      ],
+      "id": "7bcc7085-42e1-404c-82a4-273649b27078",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Calcule le rapport du jour à partir de Suivi_D1\nconst ZONE = 'Europe/Paris';                 // fuseau de l'artisan\nconst rows = $input.all().map(i => i.json).filter(r => r.dossier);\nconst jour = $now.setZone(ZONE).toISODate();\nconst du = v => v ? DateTime.fromISO(String(v)).setZone(ZONE).toISODate() : '';\nconst euros = v => Number(String(v || '').replace(/[^\\d,]/g, '').replace(',', '.')) || 0;\nconst eur = n => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n);\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;');\n \nconst nouvelles = rows.filter(r => du(r.date_traitement) === jour && !String(r.dossier).endsWith('-R'));\nconst envoyesJour = rows.filter(r => r.statut === 'devis envoyé' && du(r.date_statut) === jour);\nconst aValider = rows.filter(r => r.statut === 'à valider');\nconst aRevoir = rows.filter(r => r.statut === 'à revoir');\nconst attenteClient = rows.filter(r => r.statut === 'questions envoyées');\nconst relancesJour = rows.filter(r => String(r.dossier).endsWith('-R') && du(r.date_traitement) === jour);\nconst montant = envoyesJour.reduce((s, r) => s + euros(r.total_ttc), 0);\n \nconst ligne = r => `<tr><td>${esc(r.dossier)}</td><td>${esc(r.client_nom)}</td><td>${esc(r.statut)}</td><td>${esc(r.total_ttc || '—')}</td><td>${esc(r.resume)}</td></tr>`;\nconst tableau = (titre, liste) => liste.length\n  ? `<h3>${titre} (${liste.length})</h3><table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse;font-size:13px\"><tr><th>Dossier</th><th>Client</th><th>Statut</th><th>TTC</th><th>Résumé</th></tr>${liste.map(ligne).join('')}</table>`\n  : '';\n \nconst html = `<div style=\"font-family:Arial,sans-serif\">\n<h2>Demandes de devis — rapport du ${$now.setZone(ZONE).toFormat('dd/LL/yyyy')}</h2>\n<ul>\n<li><b>${nouvelles.length}</b> nouvelle(s) demande(s) aujourd'hui</li>\n<li><b>${envoyesJour.length}</b> devis envoyé(s) aujourd'hui, pour <b>${eur(montant)} TTC</b></li>\n<li><b>${aValider.length}</b> brouillon(s) en attente de ta validation</li>\n<li><b>${aRevoir.length}</b> brouillon(s) à revoir</li>\n<li><b>${attenteClient.length}</b> client(s) qui doivent répondre à nos questions</li>\n<li><b>${relancesJour.length}</b> relance(s) reçue(s) aujourd'hui</li>\n</ul>\n${tableau('À valider', aValider)}${tableau('À revoir', aRevoir)}${tableau('Devis envoyés aujourd’hui', envoyesJour)}\n</div>`;\n \nreturn [{ json: { sujet: `Rapport du ${$now.setZone(ZONE).toFormat('dd/LL')} – ${nouvelles.length} demande(s), ${aValider.length} à valider`, html } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        -96
+      ],
+      "id": "1fb4d578-5631-4669-b81f-9bc4da6d904a",
+      "name": "Calculer le rapport"
+    },
+    {
+      "parameters": {
+        "sendTo": "test@exemple.com",
+        "subject": "={{ $json.sujet }}",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        -96
+      ],
+      "id": "1ad644af-496f-4b19-993c-d283f83718e6",
+      "name": "Send a message",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account 2"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Calculer le rapport",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculer le rapport": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}

@@ -1,0 +1,31 @@
+code,categorie,prestation,unite,prix_unitaire_ht_eur,tva,delai_indicatif_jours,conditions
+PLB-01,Plomberie,Déplacement + diagnostic plomberie,forfait,49,10%,2,Déduit du devis si les travaux sont acceptés
+PLB-02,Plomberie,Remplacement mitigeur lavabo ou évier (fourni posé),unité,145,10%,3,Mitigeur gamme standard
+PLB-03,Plomberie,Remplacement WC complet (fourni posé),unité,420,10%,5,WC à poser standard ; WC suspendu non inclus
+PLB-04,Plomberie,Débouchage canalisation (sans haute pression),forfait,120,10%,1,
+PLB-05,Plomberie,Remplacement chauffe-eau électrique 200 L (fourni posé),unité,890,10%,4,Évacuation de l'ancien appareil incluse
+PLB-06,Plomberie,Recherche de fuite non destructive,forfait,180,10%,2,
+PLB-07,Plomberie,Pose receveur de douche + paroi (hors carrelage),unité,750,10%,7,Receveur et paroi fournis par le client
+PLB-08,Plomberie,Entretien annuel chaudière gaz,forfait,110,10%,7,Attestation d'entretien fournie
+ELE-01,Électricité,Diagnostic électrique / recherche de panne,forfait,65,10%,2,
+ELE-02,Électricité,Ajout prise électrique 16 A,unité,85,10%,5,Saignée et rebouchage inclus
+ELE-03,Électricité,Remplacement tableau électrique (jusqu'à 13 modules),unité,1250,10%,10,Mise en conformité NF C 15-100 du tableau uniquement
+ELE-04,Électricité,Pose luminaire ou point lumineux,unité,60,10%,3,Luminaire fourni par le client
+ELE-05,Électricité,Pose radiateur électrique (fourni par le client),unité,95,10%,5,
+ELE-06,Électricité,Installation borne de recharge 7 kW (hors borne),forfait,650,5.5%,14,Distance tableau-borne ≤ 15 m
+PEI-01,Peinture,Peinture murs (2 couches ; peinture fournie),m²,22,10%,10,
+PEI-02,Peinture,Peinture plafond (2 couches),m²,26,10%,10,
+PEI-03,Peinture,Préparation des murs (rebouchage + ponçage),m²,8,10%,10,
+PEI-04,Peinture,Peinture boiseries ou portes (par face),unité,45,10%,10,
+PEI-05,Peinture,Pose papier peint,m²,18,10%,10,Papier peint fourni par le client
+MEN-01,Menuiserie,Pose porte intérieure (bloc-porte fourni par le client),unité,180,10%,7,
+MEN-02,Menuiserie,"Remplacement fenêtre PVC standard ≤ 1,2 m² (fournie posée)",unité,690,5.5%,21,Double vitrage ; délai de fabrication inclus
+MEN-03,Menuiserie,Pose parquet stratifié (hors fourniture),m²,24,10%,10,
+MEN-04,Menuiserie,Pose plinthes,mètre linéaire,9,10%,10,
+MEN-05,Menuiserie,Réglage ou réparation porte / fenêtre,forfait,75,10%,3,
+CAR-01,Carrelage,Pose carrelage sol (hors fourniture),m²,38,10%,10,
+CAR-02,Carrelage,Pose faïence murale (hors fourniture),m²,42,10%,10,
+CAR-03,Carrelage,Dépose ancien carrelage + évacuation,m²,15,10%,10,
+GEN-01,Général,Évacuation gravats (petite benne),forfait,220,10%,3,
+GEN-02,Général,Majoration intervention urgente (moins de 24 h),forfait,80,10%,0,S'ajoute à la prestation
+GEN-03,Général,Déplacement hors zone (plus de 30 km de Lyon),forfait,35,10%,0,

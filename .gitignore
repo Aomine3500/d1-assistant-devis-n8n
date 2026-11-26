@@ -1,0 +1,5 @@
+# Originaux non nettoyés et secrets : jamais dans le dépôt
+sauvegardes/
+*.env
+.env
+*_original.json

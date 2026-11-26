@@ -1,0 +1,2825 @@
+{
+  "name": "D1 – Assistant devis",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $json.id }}",
+        "simple": false,
+        "options": {
+          "dataPropertyAttachmentsPrefixName": "piece_",
+          "downloadAttachments": true
+        }
+      },
+      "id": "b6a8e3d2-885e-452e-9f78-5733a9664252",
+      "name": "Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "position": [
+        -256,
+        -304
+      ],
+      "typeVersion": 2.1,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"langue\": { \"type\": \"string\", \"description\": \"Code ISO de la langue du message\" },\n    \"est_relance\": { \"type\": \"boolean\" },\n    \"hors_metier\": { \"type\": \"boolean\" },\n    \"pieces_jointes_citees\": { \"type\": \"boolean\" },\n    \"resume_relance\": { \"type\": [\"string\", \"null\"] },\n    \"client\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"nom\": { \"type\": [\"string\", \"null\"] },\n        \"email\": { \"type\": [\"string\", \"null\"] },\n        \"telephone\": { \"type\": [\"string\", \"null\"] }\n      },\n      \"required\": [\"nom\", \"email\", \"telephone\"]\n    },\n    \"demandes\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"adresse_chantier\": { \"type\": [\"string\", \"null\"] },\n          \"types_travaux\": {\n            \"type\": \"array\",\n            \"items\": { \"type\": \"string\", \"enum\": [\"plomberie\", \"électricité\", \"peinture\", \"menuiserie\", \"carrelage\", \"autre\"] }\n          },\n          \"prestations\": {\n            \"type\": \"array\",\n            \"items\": {\n              \"type\": \"object\",\n              \"properties\": {\n                \"code\": { \"type\": \"string\" },\n                \"quantite\": { \"type\": [\"number\", \"null\"] },\n                \"precision\": { \"type\": [\"string\", \"null\"] }\n              },\n              \"required\": [\"code\", \"quantite\"]\n            }\n          },\n          \"hors_catalogue\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } },\n          \"delai_souhaite\": { \"type\": [\"string\", \"null\"] },\n          \"urgence\": { \"type\": \"string\", \"enum\": [\"haute\", \"moyenne\", \"normale\", \"basse\"] },\n          \"infos_manquantes\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } },\n          \"resume\": { \"type\": \"string\" }\n        },\n        \"required\": [\"adresse_chantier\", \"types_travaux\", \"prestations\", \"hors_catalogue\", \"urgence\", \"infos_manquantes\", \"resume\"]\n      }\n    }\n  },\n  \"required\": [\"langue\", \"est_relance\", \"hors_metier\", \"client\", \"demandes\"]\n}\n"
+      },
+      "id": "cc0e3b3c-6fd9-4c91-a8e2-97d2b4b6eeb5",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "position": [
+        960,
+        144
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "q": "to:devis@exemple.com"
+        }
+      },
+      "id": "e97ade3c-f8dc-47fa-aa2c-893e77b28da2",
+      "name": "E-mail entrant",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "position": [
+        -464,
+        -304
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Transforme l'e-mail Gmail en demande au format commun\nconst m = $json;\nconst bin = $input.item.binary || {};\nconst pj = Object.values(bin).map(b => b.fileName).filter(Boolean);\n\nreturn {\n  json: {\n    source_id: m.id,\n    thread_id: m.threadId || null,\n    canal: 'email',\n    date_reception: m.date || new Date().toISOString(),\n    expediteur_nom: m.from?.value?.[0]?.name || '',\n    expediteur_email: m.from?.value?.[0]?.address || '',\n    expediteur_tel: null,\n    objet: m.subject || '',\n    message: String(m.text || '').slice(0, 8000),\n    est_reponse: Boolean(m.headers?.['in-reply-to']),\n    pieces_jointes: pj,\n    message_id: m.messageId || m.headers?.['message-id'] || '',\n  },\n  binary: bin,\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -32,
+        -304
+      ],
+      "id": "8ce90fc5-bd6a-4997-bace-c1eafb1035f2",
+      "name": "Normaliser e-mail"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "d1-devis",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -480,
+        16
+      ],
+      "id": "e895d68c-5ab4-4333-817f-4328c23bc668",
+      "name": "Formulaire Devis"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Transforme l'envoi du formulaire en demande au format commun\nconst b = $json.body || {};\n\nreturn {\n  json: {\n    source_id: b.id || String($execution.id),\n    thread_id: null,\n    canal: b.canal || 'formulaire',\n    date_reception: b.date_reception || new Date().toISOString(),\n    expediteur_nom: b.nom || '',\n    expediteur_email: b.email || '',\n    expediteur_tel: b.telephone || null,\n    objet: b.objet || '',\n    message: String(b.message || '').slice(0, 8000),\n    est_reponse: /^re\\s*:/i.test(b.objet || ''),\n    pieces_jointes: Array.isArray(b.pieces_jointes) ? b.pieces_jointes : [],\n    message_id: '',\n  },\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        16
+      ],
+      "id": "57922013-dd10-4f4a-af00-adc00267ef31",
+      "name": "Normaliser formulaire"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        208,
+        -112
+      ],
+      "id": "a6123f5d-6ffc-49b6-ae12-58dea1e77ec6",
+      "name": "Demande"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "Catalogue_D1"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "VOTRE_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Catalogue_D1"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        -112
+      ],
+      "id": "f04d90e7-0658-49fc-b74d-d549e442fd49",
+      "name": "Get row(s) in sheet",
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Regroupe les 30 lignes du catalogue en un seul texte, sans les prix\nconst rows = $input.all().map(i => i.json).filter(r => r.code);\n\nreturn [{\n  json: {\n    catalogue_texte: rows\n      .map(r => `${r.code} | ${r.categorie} | ${r.prestation} | ${r.unite}`)\n      .join('\\n'),\n    codes_valides: rows.map(r => r.code),\n  },\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        144
+      ],
+      "id": "9b8be17f-b4ea-4430-b984-473483142092",
+      "name": "Catalogue en texte"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=CATALOGUE (code | catégorie | prestation | unité) :\n{{ $json.catalogue_texte }}\n\nDEMANDE REÇUE\nCanal : {{ $json.canal }}\nReçue le : {{ $json.date_reception }}\nExpéditeur : {{ $json.expediteur_nom || 'inconnu' }} <{{ $json.expediteur_email || 'inconnu' }}>\nTéléphone fourni par le formulaire : {{ $json.expediteur_tel || 'aucun' }}\nObjet : {{ $json.objet }}\nRéponse à un e-mail précédent : {{ $json.est_reponse ? 'oui' : 'non' }}\nPièces jointes : {{ $json.pieces_jointes.length ? $json.pieces_jointes.join(', ') : 'aucune' }}\n\nMESSAGE :\n\"\"\"\n{{ $json.message }}\n\"\"\"\n",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Tu es l'assistant de tri des demandes de devis de « Rénovation Martin & Fils », \nune entreprise de rénovation (plomberie, électricité, peinture, menuiserie, carrelage) qui intervient à Lyon et dans un rayon de 30 km.  \nTa seule tâche : lire UNE demande reçue (e-mail ou formulaire) et en extraire les informations au format JSON demandé. \nTu ne réponds pas au client, tu ne rédiges pas de devis et tu n'écris jamais de prix.  \nRÈGLES  \n1. N'invente rien. Une information absente de la demande vaut null (ou une liste vide). \n \n2. Prestations : associe un travail à un code du catalogue seulement si la correspondance est claire, et uniquement avec les codes du catalogue fourni.    \n - Quantité : seulement si le client la donne ou si elle se lit directement (« 3 fenêtres » → 3, « 60 m² de murs » → 60). Sinon quantite = null.    \n - Forfait ou intervention unique : quantite = 1.    \n - Peinture : la quantité est la surface à peindre (murs ou plafond). Pour un plafond, la surface au sol de la pièce convient.    \n - Un travail sans code correspondant va dans hors_catalogue, décrit en quelques mots.\n - Un seul élément nommé sans nombre (« le mitigeur », « mon WC », « le chauffe-eau », « ma chaudière ») : quantite = 1.\n - Un travail qui relève d'un des cinq métiers n'est jamais hors_catalogue, même si sa quantité manque : mets son code avec quantite = null.\n \n3. Frais : ajoute GEN-02 seulement si l'urgence est \"haute\" ET que le client demande une intervention dans les 24 heures. \nAjoute GEN-01 si les travaux produisent des gravats (dépose de carrelage ou de sanitaires), avec precision = \"à confirmer par l'artisan\". \nN'ajoute jamais GEN-03 : la distance est vérifiée par l'artisan. Les mots « urgent », « le plus vite possible » ou « aujourd'hui » valent une demande d'intervention sous 24 heures.\n\n4. Plusieurs chantiers : si le message concerne plusieurs adresses, ou si le client demande des devis séparés, crée un objet par chantier dans \"demandes\". Sinon, un seul objet. \n \n5. Urgence :  - \"haute\" : fuite active, panne, plus d'eau chaude, ou les mots « urgent », « aujourd'hui », « le plus vite possible » ;    \n              - \"moyenne\" : problème qui s'aggrave ou gêne le quotidien, sans danger immédiat ;    \n\t\t\t  - \"basse\" : le client dit ne pas être pressé, ou vise un délai de plusieurs mois ;    \n\t\t\t  - \"normale\" : tous les autres cas.  \n\t\t\t  \n6. Informations manquantes : liste en français ce qu'il faut demander au client pour chiffrer. \nSont indispensables : l'adresse du chantier, la nature des travaux, les quantités ou surfaces. \nLe nom, le téléphone et le délai souhaité ne sont à demander que si une information indispensable manque déjà (toutes les questions partent dans une seule réponse). \nLes préférences du client (couleur, marque, fourniture du matériel, date exacte) ne sont jamais des informations manquantes. \n\n7. Relance : si le message renvoie à une demande précédente (« je n'ai pas eu de nouvelles », « ma demande de lundi », objet qui commence par RE:), \nmets est_relance = true, laisse \"demandes\" vide et résume la relance dans resume_relance.  \n\n8. Hors métier : si aucun travail ne relève des métiers de l'entreprise (toiture, piscine, jardin…), mets hors_metier = true et décris le travail dans hors_catalogue.  \n\n9. Langue : indique la langue du message en code ISO (\"fr\", \"ar\", \"en\"…). \nRédige tous les textes du JSON en français, sauf l'adresse, recopiée telle quelle.  \n\n10. Pièces jointes : tu ne vois pas leur contenu, ne le décris jamais. Mets pieces_jointes_citees = true si le client y fait référence (« voir photo »).  \n\n11. Le résumé de chaque demande tient en une phrase de 25 mots maximum.  Réponds uniquement avec le JSON, sans texte autour."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        896,
+        -64
+      ],
+      "id": "92137d55-6ba9-445e-ba4e-dc0af764c215",
+      "name": "Extraire la demande",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Vérifie la sortie de l'IA et prépare une ligne de suivi par chantier\nconst sources = $('Fusion catalogue').all();\nconst lignes = [];\n\n$input.all().forEach((item, i) => {\n  const ia = item.json.output || {};\n  const src = sources[i]?.json || {};\n  const valides = new Set(src.codes_valides || []);\n  const client = ia.client || {};\n  const demandes = ia.demandes || [];\n\n  const base = {\n    date_reception: src.date_reception,\n    date_traitement: new Date().toISOString(),\n    canal: src.canal,\n    source_id: src.source_id,\n    thread_id: src.thread_id || '',      // NOUVEAU\n    message_id: src.message_id || '',\n    objet: src.objet || '',              // NOUVEAU\n    client_nom: client.nom || src.expediteur_nom || '',\n    client_email: client.email || src.expediteur_email || '',\n    client_tel: client.telephone || src.expediteur_tel || '',\n    langue: ia.langue || '',\n    pieces_jointes: (src.pieces_jointes || []).join(', '),\n    json_ia: JSON.stringify(ia),\n  };\n\n  // Relance : une seule ligne, rattachée au dossier d'origine à l'étape 3/3\n  if (ia.est_relance || (src.est_reponse && demandes.length === 0)) {\n    lignes.push({ ...base, dossier: `${src.source_id}-R`, statut: 'relance',\n      resume: ia.resume_relance || 'Relance du client' });\n    return;\n  }\n\n  // Rien d'exploitable : à lire par l'artisan\n  if (demandes.length === 0) {\n    lignes.push({ ...base, dossier: src.source_id, statut: 'à vérifier',\n      resume: 'Aucune demande extraite' });\n    return;\n  }\n\n  demandes.forEach((d, k) => {\n    const prestations = d.prestations || [];\n    const connues = prestations.filter(p => valides.has(p.code));\n    const inconnues = prestations.filter(p => !valides.has(p.code));\n    const manquantes = [...(d.infos_manquantes || [])];\n\n    if (!d.adresse_chantier && !manquantes.some(m => /adresse/i.test(m))) {\n      manquantes.push('adresse du chantier');\n    }\n    connues.filter(p => p.quantite == null).forEach(p => {\n      const q = `quantité pour ${p.code}`;\n      if (!manquantes.includes(q)) manquantes.push(q);\n    });\n\n        // Seules l'adresse et les quantités bloquent le devis ;\n    // les autres questions de l'IA restent indicatives\n    const bloquant = !d.adresse_chantier\n      || connues.length === 0\n      || connues.some(p => p.quantite == null);\n    let statut = 'reçue';\n    if (ia.hors_metier) statut = 'hors métier';\n    else if (bloquant) statut = 'incomplète';\n\n    lignes.push({\n      ...base,\n      dossier: demandes.length > 1 ? `${src.source_id}-${k + 1}` : src.source_id,\n      adresse_chantier: d.adresse_chantier || '',\n      types_travaux: (d.types_travaux || []).join(', '),\n      prestations: connues\n        .map(p => `${p.code} × ${p.quantite ?? '?'}${p.precision ? ` (${p.precision})` : ''}`)\n        .join('; '),\n      hors_catalogue: [...(d.hors_catalogue || []), ...inconnues.map(p => `code inconnu ${p.code}`)].join('; '),\n      urgence: d.urgence || 'normale',\n      delai_souhaite: d.delai_souhaite || 'non précisé',\n      infos_manquantes: manquantes.join('; '),\n      statut,\n      resume: d.resume || '',\n    });\n  });\n});\n\nreturn lignes.map(json => ({ json }));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        -128
+      ],
+      "id": "14a0e54d-18ad-43c0-b6e8-3d08d9b0da0b",
+      "name": "Contrôles et statut"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "Catalogue_D1"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "VOTRE_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Suivi_D1"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "date_reception",
+              "displayName": "date_reception",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "canal",
+              "displayName": "canal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "source_id",
+              "displayName": "source_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "dossier",
+              "displayName": "dossier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "client_nom",
+              "displayName": "client_nom",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "client_email",
+              "displayName": "client_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "client_tel",
+              "displayName": "client_tel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "langue",
+              "displayName": "langue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "adresse_chantier",
+              "displayName": "adresse_chantier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "types_travaux",
+              "displayName": "types_travaux",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "prestations",
+              "displayName": "prestations",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "hors_catalogue",
+              "displayName": "hors_catalogue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "urgence",
+              "displayName": "urgence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "delai_souhaite",
+              "displayName": "delai_souhaite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "infos_manquantes",
+              "displayName": "infos_manquantes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "pieces_jointes",
+              "displayName": "pieces_jointes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "resume",
+              "displayName": "resume",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "json_ia",
+              "displayName": "json_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "objet",
+              "displayName": "objet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date_traitement",
+              "displayName": "date_traitement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "numero_devis",
+              "displayName": "numero_devis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "total_ttc",
+              "displayName": "total_ttc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_id",
+              "displayName": "draft_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date_statut",
+              "displayName": "date_statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "nb_relances",
+              "displayName": "nb_relances",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1552,
+        -128
+      ],
+      "id": "07d7fc70-8662-4971-9fbe-733f76bfc1e6",
+      "name": "Ajouter au suivi",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        512,
+        128
+      ],
+      "id": "9ba62d17-52ce-4c06-990d-15c73d501fba",
+      "name": "Fusion catalogue"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.statut }}",
+                    "rightValue": "reçue",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "1df7e32d-83ce-4ebc-9f60-75faff0ad1e7"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reçue"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "449b54d8-c525-48ca-b395-00d57a209be8",
+                    "leftValue": "={{ $json.statut }}",
+                    "rightValue": "incomplète",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "incomplète"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "3dcd29bd-41f5-4a49-b550-f496196399f4",
+                    "leftValue": "={{ $json.statut }}",
+                    "rightValue": "hors métier",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "hors métier"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "328c9a54-3c59-4216-b733-cfc54f0fd715",
+                    "leftValue": "={{ $json.statut }}",
+                    "rightValue": "relance",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1184,
+        256
+      ],
+      "id": "7ce63b86-95b6-405e-b3a8-99553ca246ec",
+      "name": "Selon le statut"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Calcule le devis à partir du catalogue : les prix viennent de Sheets, jamais de l'IA\nconst L = $json;\nconst cat = {};\nfor (const it of $('Get row(s) in sheet').all()) cat[it.json.code] = it.json;\n \nconst nombre = v => Number(String(v ?? '').replace(/[\\s€]/g, '').replace(',', '.'));\nconst taux = v => {\n  const s = String(v ?? '').trim();\n  if (s.endsWith('%')) return nombre(s.slice(0, -1)) / 100;\n  const n = nombre(s);\n  return n > 1 ? n / 100 : n;          // 10 -> 0,10 ; 0,1 -> 0,10\n};\nconst eur = n => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n);\nconst arrondi = n => Math.round(n * 100) / 100;\nconst pct = t => `${Math.round(Number(t) * 1000) / 10} %`;\n \n// Retrouve la bonne demande (T17-2 -> 2e demande du JSON de l'IA)\nconst ia = JSON.parse(L.json_ia || '{}');\nconst m = String(L.dossier).match(/-(\\d+)$/);\nconst d = (ia.demandes || [])[m ? Number(m[1]) - 1 : 0] || {};\n \nconst lignes = [];\nconst tvaParTaux = {};\nlet totalHT = 0;\nfor (const p of d.prestations || []) {\n  const c = cat[p.code];\n  if (!c || p.quantite == null) continue;\n  const pu = nombre(c.prix_unitaire_ht_eur);\n  const t = taux(c.tva);\n  const ht = arrondi(pu * p.quantite);\n  totalHT = arrondi(totalHT + ht);\n  tvaParTaux[t] = arrondi((tvaParTaux[t] || 0) + ht * t);\n  lignes.push(`${p.code} — ${c.prestation} : ${p.quantite} ${c.unite} × ${eur(pu)} = ${eur(ht)} HT (TVA ${pct(t)})${p.precision ? ' — ' + p.precision : ''}`);\n}\nconst totalTVA = arrondi(Object.values(tvaParTaux).reduce((a, b) => a + b, 0));\nconst totalTTC = arrondi(totalHT + totalTVA);\nconst detailTVA = Object.entries(tvaParTaux).map(([t, v]) => `TVA ${pct(t)} : ${eur(v)}`).join(' ; ') || '—';\nconst horsCat = d.hors_catalogue || [];\nconst aChiffrer = horsCat.length ? 'À chiffrer après visite : ' + horsCat.join(' ; ') : '';\n \nconst jour = new Date();\nconst numero = `DEV-${jour.toISOString().slice(0, 10).replace(/-/g, '')}-${L.dossier}`;\nconst nom = L.client_nom && L.client_nom !== 'Inconnu' ? L.client_nom : '';\nconst ar = L.langue === 'ar';\n \n// Texte du brouillon (modèle fixe, pas d'IA)\nconst texte = [];\nif (ar) {\n  texte.push(`السلام عليكم ${nom}،`, '');\n  texte.push(`شكرًا على طلبكم. تجدون في المرفق عرض السعر رقم ${numero} بقيمة ${eur(totalTTC)} شاملة الضريبة.`);\n  if (d.urgence === 'haute') texte.push('طلبكم مسجّل كطلب عاجل، وسنتصل بكم في أقرب وقت.');\n  if (horsCat.length) texte.push('بعض الأعمال ستُسعَّر بعد المعاينة في الموقع.');\n  texte.push('نبقى في انتظار موافقتكم لتحديد موعد التدخل.', '', 'مع التحية،', 'Rénovation Martin & Fils');\n} else {\n  texte.push(`Bonjour${nom ? ' ' + nom : ''},`, '');\n  texte.push(`Merci pour votre demande. Vous trouverez ci-joint notre devis n° ${numero}, d'un montant de ${eur(totalTTC)} TTC.`);\n  if (d.urgence === 'haute') texte.push('Votre demande est notée comme urgente : nous vous appelons dans les plus brefs délais.');\n  if (horsCat.length) texte.push(`Certains travaux seront chiffrés après une visite sur place : ${horsCat.join(', ')}.`);\n  texte.push(\"Nous restons à votre disposition pour toute question ou pour fixer une date d'intervention.\", '', 'Cordialement,', 'Rénovation Martin & Fils');\n}\nconst sujet = L.canal === 'email' && L.objet\n  ? `Re: ${L.objet}`\n  : `Votre devis ${numero} – Rénovation Martin & Fils`;\n \nreturn {\n  json: {\n    ...L,\n    numero,\n    date: jour.toLocaleDateString('fr-FR'),\n    adresse: L.adresse_chantier || '—',\n    lignes_texte: lignes.join('\\n') || '—',\n    total_ht: eur(totalHT),\n    detail_tva: detailTVA,\n    total_ttc: eur(totalTTC),\n    a_chiffrer: aChiffrer,\n    validite: '30 jours',\n    sujet,\n    message: texte.join('\\n'),\n  },\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        240
+      ],
+      "id": "7b20dc2e-c838-489a-9bc9-67b22761c95e",
+      "name": "Calcul du devis"
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "VOTRE_FILEID",
+          "mode": "list",
+          "cachedResultName": "Modele_Devis_D1"
+        },
+        "name": "=Devis {{ $json.numero }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1600,
+        240
+      ],
+      "id": "2763006d-eb45-495c-8cc7-f3a64d88be6d",
+      "name": "Copier le modèle",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "replaceAll",
+              "text": "[[NUMERO]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.numero }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[DATE]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.date }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[CLIENT_NOM]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.client_nom }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[CLIENT_EMAIL]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.client_email }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[CLIENT_TEL]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.client_tel }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[ADRESSE]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.adresse }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[OBJET]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.resume }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[LIGNES]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.lignes_texte }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[TOTAL_HT]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.total_ht }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[DETAIL_TVA]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.detail_tva }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[TOTAL_TTC]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.total_ttc }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[A_CHIFFRER]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.a_chiffrer }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "[[VALIDITE]]",
+              "replaceText": "={{ $('Calcul du devis').item.json.validite }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        240
+      ],
+      "id": "5e26256d-390c-4e33-b33d-c9062c3048e6",
+      "name": "Remplir le devis",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Copier le modèle').item.json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/pdf"
+            }
+          },
+          "fileName": "=Devis {{ $('Calcul du devis').item.json.numero }}.pdf"
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1952,
+        240
+      ],
+      "id": "860766bf-1f8a-404c-bf86-e71e240205f8",
+      "name": "Exporter en PDF",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Brouillon pour une demande incomplète ou hors métier (modèle fixe, pas d'IA)\nconst L = $json;\nconst cat = {};\nfor (const it of $('Get row(s) in sheet').all()) cat[it.json.code] = it.json;\n \nconst ar = L.langue === 'ar';\nconst nom = L.client_nom && L.client_nom !== 'Inconnu' ? L.client_nom : '';\n// \"quantité pour PEI-01\" devient une question lisible par le client\nconst clair = q => q.replace(/quantité pour ([A-Z]{3}-\\d{2})/i,\n  (_, c) => `la quantité ou la surface pour : ${(cat[c]?.prestation || c).toLowerCase()}`);\nconst questions = String(L.infos_manquantes || '')\n  .split(';').map(s => clair(s.trim())).filter(Boolean);\n \nconst t = [];\nif (L.statut === 'hors métier') {\n  if (ar) {\n    t.push(`السلام عليكم ${nom}،`, '', 'شكرًا على طلبكم.');\n    t.push(`للأسف، هذا النوع من الأعمال (${L.hors_catalogue}) لا يدخل ضمن اختصاصاتنا: السباكة، الكهرباء، الدهان، النجارة والبلاط.`);\n    t.push('ننصحكم بالتواصل مع حرفي مختص.', '', 'مع التحية،', 'Rénovation Martin & Fils');\n  } else {\n    t.push(`Bonjour${nom ? ' ' + nom : ''},`, '', 'Merci pour votre demande.');\n    t.push(`Malheureusement, ce type de travaux (${L.hors_catalogue}) ne fait pas partie de nos métiers : plomberie, électricité, peinture, menuiserie et carrelage.`);\n    t.push('Nous vous conseillons de contacter un artisan spécialisé.', '', 'Cordialement,', 'Rénovation Martin & Fils');\n  }\n} else {\n  if (ar) {\n    t.push(`السلام عليكم ${nom}،`, '', 'شكرًا على طلبكم. لإعداد عرض سعر دقيق، نرجو تزويدنا بالمعلومات التالية:');\n    t.push(...questions.map(q => `- ${q}`));\n    t.push('', 'سنرسل لكم عرض السعر فور استلام هذه المعلومات.', '', 'مع التحية،', 'Rénovation Martin & Fils');\n  } else {\n    t.push(`Bonjour${nom ? ' ' + nom : ''},`, '', 'Merci pour votre demande. Pour établir un devis précis, pourriez-vous nous préciser :');\n    t.push(...questions.map(q => `- ${q}`));\n    t.push('', 'Dès réception de ces informations, nous vous envoyons notre devis.', '', 'Cordialement,', 'Rénovation Martin & Fils');\n  }\n}\nconst sujet = L.canal === 'email' && L.objet\n  ? `Re: ${L.objet}`\n  : 'Votre demande de devis – Rénovation Martin & Fils';\n \nreturn { json: { ...L, sujet, message: t.join('\\n') } };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2144,
+        -240
+      ],
+      "id": "6b364cd6-c414-46df-96ae-47bd023b9548",
+      "name": "Rédiger la réponse"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        752,
+        224
+      ],
+      "id": "be79c094-dbb4-4ddf-b042-53b814343bc4",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Construit chaque brouillon (texte HTML + PDF éventuel) au format MIME pour l'API Gmail.\n// Sert aux 4 types : devis, questions, refus, réponse à une relance.\nconst MODE_TEST = true;                          // false uniquement pour un vrai client\nconst ADRESSE_TEST = 'test@exemple.com';   // ta 2e boîte : reçoit tous les envois de test\n \nconst items = $input.all();\nconst out = [];\nconst b64 = s => Buffer.from(s, 'utf8').toString('base64');\nconst l76 = s => s.replace(/.{76}/g, '$&\\r\\n');\nconst html = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;').replace(/\\n/g, '<br>');\n \nfor (let i = 0; i < items.length; i++) {\n  // Branche devis : les données sont dans « Calcul du devis ». Autres branches : dans l'élément reçu.\n  let d = items[i].json;\n  if (!d.sujet) d = $('Calcul du devis').itemMatching(i).json;\n  const aPdf = Boolean(items[i].binary?.data);\n  const ar = d.langue === 'ar';\n  const dest = MODE_TEST ? ADRESSE_TEST : d.client_email;\n  const limite = `d1-${Date.now()}-${i}`;\n \n  const entetes = [\n    `To: ${dest}`,\n    `Subject: =?UTF-8?B?${b64(d.sujet)}?=`,\n    'MIME-Version: 1.0',\n  ];\n  // Réponse dans le fil d'un vrai e-mail : Gmail exige ces deux en-têtes\n  if (d.message_id) entetes.push(`In-Reply-To: ${d.message_id}`, `References: ${d.message_id}`);\n  entetes.push(`Content-Type: multipart/mixed; boundary=\"${limite}\"`);\n \n  const corps = `<div dir=\"${ar ? 'rtl' : 'ltr'}\" style=\"font-family:Arial,sans-serif;font-size:14px;text-align:${ar ? 'right' : 'left'}\">${html(d.message)}</div>`;\n  const parties = [\n    `--${limite}`,\n    'Content-Type: text/html; charset=\"UTF-8\"',\n    'Content-Transfer-Encoding: base64',\n    '',\n    l76(b64(corps)),\n  ];\n  if (aPdf) {\n    const pdf = await this.helpers.getBinaryDataBuffer(i, 'data');\n    const nom = `Devis ${d.numero}.pdf`;\n    parties.push(`--${limite}`, `Content-Type: application/pdf; name=\"${nom}\"`,\n      `Content-Disposition: attachment; filename=\"${nom}\"`,\n      'Content-Transfer-Encoding: base64', '', l76(pdf.toString('base64')));\n  }\n  parties.push(`--${limite}--`);\n \n  const raw = Buffer.from([...entetes, '', ...parties].join('\\r\\n')).toString('base64')\n    .replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');\n  const message = { raw };\n  if (d.thread_id) message.threadId = d.thread_id;\n \n  const type = aPdf ? 'devis'\n    : d.statut === 'hors métier' ? 'refus'\n    : d.statut === 'relance' ? 'relance' : 'questions';\n \n  out.push({ json: {\n    message,\n    dossier: d.dossier, client_nom: d.client_nom || '', destinataire: dest,\n    type_brouillon: type, numero_devis: d.numero || '', total_ttc: d.total_ttc || '',\n    resume: d.resume || '', adresse: d.adresse_chantier || '',\n  } });\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2176,
+        240
+      ],
+      "id": "73a4cfa6-634c-4ece-9930-74d599e3eebf",
+      "name": "Préparer le brouillon"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $json.message }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2432,
+        240
+      ],
+      "id": "368fa3f4-9b12-48c2-b60b-835c8cde0f10",
+      "name": "Créer le brouillon (API Gmail)",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Réunit les infos du brouillon créé, pour le suivi et le message Telegram\nconst libelles = {\n  devis: 'Devis', questions: \"Demande d'informations\",\n  refus: 'Refus poli', relance: 'Réponse à une relance',\n};\nreturn $input.all().map((it, i) => {\n  const { message, ...p } = $('Préparer le brouillon').itemMatching(i).json;\n  const t = [\n    `🔔 ${libelles[p.type_brouillon]} à valider — dossier ${p.dossier}`,\n    `Client : ${p.client_nom || '—'} (${p.destinataire})`,\n  ];\n  if (p.numero_devis) t.push(`Devis ${p.numero_devis} : ${p.total_ttc} TTC`);\n  if (p.adresse) t.push(`Chantier : ${p.adresse}`);\n  if (p.resume) t.push(`Résumé : ${p.resume}`);\n  t.push('', 'Relis le brouillon dans Gmail, puis choisis ci-dessous.');\n  return { json: { ...p, draft_id: it.json.id, texte_telegram: t.join('\\n') } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        240
+      ],
+      "id": "754dec11-f5c8-4f4f-b336-6e5a444eecb4",
+      "name": "Préparer la validation"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "Catalogue_D1"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "VOTRE_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Suivi_D1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "dossier": "={{ $json.dossier }}",
+            "statut": "à valider",
+            "numero_devis": "={{ $json.numero_devis }}",
+            "total_ttc": "={{ $json.total_ttc }}",
+            "draft_id": "={{ $json.draft_id }}",
+            "date_statut": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "dossier"
+          ],
+          "schema": [
+            {
+              "id": "date_reception",
+              "displayName": "date_reception",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "canal",
+              "displayName": "canal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "source_id",
+              "displayName": "source_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "dossier",
+              "displayName": "dossier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "client_nom",
+              "displayName": "client_nom",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "client_email",
+              "displayName": "client_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "client_tel",
+              "displayName": "client_tel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "langue",
+              "displayName": "langue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "adresse_chantier",
+              "displayName": "adresse_chantier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "types_travaux",
+              "displayName": "types_travaux",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "prestations",
+              "displayName": "prestations",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "hors_catalogue",
+              "displayName": "hors_catalogue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "urgence",
+              "displayName": "urgence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "delai_souhaite",
+              "displayName": "delai_souhaite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "infos_manquantes",
+              "displayName": "infos_manquantes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "pieces_jointes",
+              "displayName": "pieces_jointes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "resume",
+              "displayName": "resume",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "json_ia",
+              "displayName": "json_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "objet",
+              "displayName": "objet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "date_traitement",
+              "displayName": "date_traitement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "numero_devis",
+              "displayName": "numero_devis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "total_ttc",
+              "displayName": "total_ttc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "draft_id",
+              "displayName": "draft_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date_statut",
+              "displayName": "date_statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "nb_relances",
+              "displayName": "nb_relances",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1152,
+        896
+      ],
+      "id": "e46f80e2-61a3-4981-a580-34437b97f8ba",
+      "name": "Statut : à valider",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "VOTRE_CHAT_ID",
+        "message": "={{ $('Préparer la validation').item.json.texte_telegram }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✅ Envoyer",
+            "disapproveLabel": "✏️ À revoir"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "resumeAmount": 48
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1360,
+        896
+      ],
+      "id": "76c5c492-a63a-4e4d-9951-19b6034e4d6c",
+      "name": "Validation Telegram",
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "aadfab33-6781-4391-955a-9caaa9f8cfb9",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1584,
+        896
+      ],
+      "id": "f8b70ab5-e42f-4ecf-9749-5738803900cb",
+      "name": "Approuvé ?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts/send",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "gmailOAuth2",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ id: $('Préparer la validation').item.json.draft_id }) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1856,
+        576
+      ],
+      "id": "d2ad2d31-ba8b-41a9-b893-4facf70a6529",
+      "name": "Envoyer le brouillon",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "Catalogue_D1"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "VOTRE_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Suivi_D1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "dossier": "={{ $('Préparer la validation').item.json.dossier }}",
+            "statut": "={{ ({ devis: 'devis envoyé', questions: 'questions envoyées', refus: 'refus envoyé', relance: 'réponse envoyée' })[$('Préparer la validation').item.json.type_brouillon] }}",
+            "date_statut": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "dossier"
+          ],
+          "schema": [
+            {
+              "id": "date_reception",
+              "displayName": "date_reception",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "canal",
+              "displayName": "canal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "source_id",
+              "displayName": "source_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "dossier",
+              "displayName": "dossier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "client_nom",
+              "displayName": "client_nom",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "client_email",
+              "displayName": "client_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "client_tel",
+              "displayName": "client_tel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "langue",
+              "displayName": "langue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "adresse_chantier",
+              "displayName": "adresse_chantier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "types_travaux",
+              "displayName": "types_travaux",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "prestations",
+              "displayName": "prestations",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "hors_catalogue",
+              "displayName": "hors_catalogue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "urgence",
+              "displayName": "urgence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "delai_souhaite",
+              "displayName": "delai_souhaite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "infos_manquantes",
+              "displayName": "infos_manquantes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "pieces_jointes",
+              "displayName": "pieces_jointes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resume",
+              "displayName": "resume",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "json_ia",
+              "displayName": "json_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "objet",
+              "displayName": "objet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "date_traitement",
+              "displayName": "date_traitement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "numero_devis",
+              "displayName": "numero_devis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total_ttc",
+              "displayName": "total_ttc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "draft_id",
+              "displayName": "draft_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "date_statut",
+              "displayName": "date_statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nb_relances",
+              "displayName": "nb_relances",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2208,
+        576
+      ],
+      "id": "f1c26fd5-c68e-4f1b-9597-943b55127fb9",
+      "name": "Statut : envoyé",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "Catalogue_D1"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "VOTRE_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Suivi_D1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "dossier": "={{ $('Préparer la validation').item.json.dossier }}",
+            "statut": "à revoir",
+            "date_statut": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "dossier"
+          ],
+          "schema": [
+            {
+              "id": "date_reception",
+              "displayName": "date_reception",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "canal",
+              "displayName": "canal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "source_id",
+              "displayName": "source_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "dossier",
+              "displayName": "dossier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "client_nom",
+              "displayName": "client_nom",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "client_email",
+              "displayName": "client_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "client_tel",
+              "displayName": "client_tel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "langue",
+              "displayName": "langue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "adresse_chantier",
+              "displayName": "adresse_chantier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "types_travaux",
+              "displayName": "types_travaux",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "prestations",
+              "displayName": "prestations",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "hors_catalogue",
+              "displayName": "hors_catalogue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "urgence",
+              "displayName": "urgence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "delai_souhaite",
+              "displayName": "delai_souhaite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "infos_manquantes",
+              "displayName": "infos_manquantes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "pieces_jointes",
+              "displayName": "pieces_jointes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "resume",
+              "displayName": "resume",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "json_ia",
+              "displayName": "json_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "objet",
+              "displayName": "objet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "date_traitement",
+              "displayName": "date_traitement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "numero_devis",
+              "displayName": "numero_devis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total_ttc",
+              "displayName": "total_ttc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "draft_id",
+              "displayName": "draft_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "date_statut",
+              "displayName": "date_statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "nb_relances",
+              "displayName": "nb_relances",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2320,
+        912
+      ],
+      "id": "2ce004c7-aba6-429f-bed6-e77a59162236",
+      "name": "Statut : à revoir",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "Catalogue_D1"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "VOTRE_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Suivi_D1"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "client_email",
+              "lookupValue": "={{ $json.client_email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -656,
+        736
+      ],
+      "id": "14762ee6-703e-40cc-9ce5-e239eb9ef5aa",
+      "name": "Chercher le dossier d’origine",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Retrouve la demande d'origine du client et prépare la réponse à sa relance\nconst r = $('Contrôles et statut').first().json;     // la ligne « relance »\nconst lignes = $input.all().map(i => i.json)\n  .filter(x => x.dossier && x.statut !== 'relance' && !String(x.dossier).endsWith('-R'));\nconst origine = lignes.at(-1);                       // la demande la plus récente de ce client\n \nconst nom = r.client_nom && r.client_nom !== 'Inconnu' ? r.client_nom : '';\nconst ar = r.langue === 'ar';\nconst dejaEnvoye = origine && /envoy/.test(origine.statut || '');\nlet t;\nif (ar) {\n  t = [`السلام عليكم ${nom}،`, ''];\n  if (!origine) t.push('شكرًا على رسالتكم. لم نجد طلبكم الأول: نرجو تزويدنا بعنوان الورشة والأعمال المطلوبة.');\n  else if (dejaEnvoye) t.push(`شكرًا على رسالتكم. لقد أرسلنا لكم عرض السعر رقم ${origine.numero_devis}، ويمكننا إعادة إرساله إن لم يصلكم.`);\n  else t.push('شكرًا على رسالتكم ونعتذر عن التأخير. طلبكم قيد الإعداد وستصلكم إجابتنا خلال اليوم.');\n  t.push('', 'مع التحية،', 'Rénovation Martin & Fils');\n} else {\n  t = [`Bonjour${nom ? ' ' + nom : ''},`, ''];\n  if (!origine) t.push(\"Merci pour votre message. Nous ne retrouvons pas votre demande initiale : pourriez-vous nous redonner l'adresse du chantier et les travaux souhaités ?\");\n  else if (dejaEnvoye) t.push(`Merci pour votre message. Notre devis n° ${origine.numero_devis} vous a déjà été envoyé ; nous vous le renvoyons volontiers si vous ne l'avez pas reçu.`);\n  else t.push('Merci pour votre message, et toutes nos excuses pour ce délai. Votre demande est en cours de finalisation : vous recevrez notre réponse dans la journée.');\n  t.push('', 'Cordialement,', 'Rénovation Martin & Fils');\n}\nconst objet = r.objet || 'Votre demande – Rénovation Martin & Fils';\n \nreturn [{ json: {\n  ...r,\n  dossier_origine: origine?.dossier || '',\n  nb_relances: Number(origine?.nb_relances || 0) + 1,\n  resume: origine ? `Relance du dossier ${origine.dossier} (statut : ${origine.statut})` : \"Relance sans demande d'origine retrouvée\",\n  sujet: /^re\\s*:/i.test(objet) ? objet : `Re: ${objet}`,\n  message: t.join('\\n'),\n} }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -432,
+        736
+      ],
+      "id": "4229d381-c755-444c-8790-bdd65ff7ffab",
+      "name": "Traiter la relance"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "VOTRE_DOCUMENTID",
+          "mode": "list",
+          "cachedResultName": "Catalogue_D1"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "VOTRE_SHEETNAME",
+          "mode": "list",
+          "cachedResultName": "Suivi_D1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "dossier": "={{ $json.dossier_origine }}",
+            "urgence": "haute",
+            "nb_relances": "={{ $json.nb_relances }}",
+            "date_statut": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "dossier"
+          ],
+          "schema": [
+            {
+              "id": "date_reception",
+              "displayName": "date_reception",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "canal",
+              "displayName": "canal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "source_id",
+              "displayName": "source_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "dossier",
+              "displayName": "dossier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "client_nom",
+              "displayName": "client_nom",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "client_email",
+              "displayName": "client_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "client_tel",
+              "displayName": "client_tel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "langue",
+              "displayName": "langue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "adresse_chantier",
+              "displayName": "adresse_chantier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "types_travaux",
+              "displayName": "types_travaux",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "prestations",
+              "displayName": "prestations",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "hors_catalogue",
+              "displayName": "hors_catalogue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "urgence",
+              "displayName": "urgence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "delai_souhaite",
+              "displayName": "delai_souhaite",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "infos_manquantes",
+              "displayName": "infos_manquantes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "pieces_jointes",
+              "displayName": "pieces_jointes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "resume",
+              "displayName": "resume",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "json_ia",
+              "displayName": "json_ia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "thread_id",
+              "displayName": "thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "objet",
+              "displayName": "objet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "date_traitement",
+              "displayName": "date_traitement",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "message_id",
+              "displayName": "message_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "numero_devis",
+              "displayName": "numero_devis",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "total_ttc",
+              "displayName": "total_ttc",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "draft_id",
+              "displayName": "draft_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "date_statut",
+              "displayName": "date_statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nb_relances",
+              "displayName": "nb_relances",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -240,
+        880
+      ],
+      "id": "1184667a-10b4-4c2c-a046-b0aca69506cc",
+      "name": "Marquer le dossier relancé",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1488,
+        592
+      ],
+      "id": "9c613d9c-6de8-42c3-a055-a77fddf1e13a",
+      "name": "Loop Over Items"
+    }
+  ],
+  "connections": {
+    "Gmail": {
+      "main": [
+        [
+          {
+            "node": "Normaliser e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extraire la demande",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "E-mail entrant": {
+      "main": [
+        [
+          {
+            "node": "Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formulaire Devis": {
+      "main": [
+        [
+          {
+            "node": "Normaliser formulaire",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normaliser e-mail": {
+      "main": [
+        [
+          {
+            "node": "Demande",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normaliser formulaire": {
+      "main": [
+        [
+          {
+            "node": "Demande",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demande": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fusion catalogue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Catalogue en texte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catalogue en texte": {
+      "main": [
+        [
+          {
+            "node": "Fusion catalogue",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Extraire la demande": {
+      "main": [
+        [
+          {
+            "node": "Contrôles et statut",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contrôles et statut": {
+      "main": [
+        [
+          {
+            "node": "Ajouter au suivi",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Selon le statut",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fusion catalogue": {
+      "main": [
+        [
+          {
+            "node": "Extraire la demande",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selon le statut": {
+      "main": [
+        [
+          {
+            "node": "Calcul du devis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rédiger la réponse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rédiger la réponse",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chercher le dossier d’origine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcul du devis": {
+      "main": [
+        [
+          {
+            "node": "Copier le modèle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copier le modèle": {
+      "main": [
+        [
+          {
+            "node": "Remplir le devis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remplir le devis": {
+      "main": [
+        [
+          {
+            "node": "Exporter en PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Exporter en PDF": {
+      "main": [
+        [
+          {
+            "node": "Préparer le brouillon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rédiger la réponse": {
+      "main": [
+        [
+          {
+            "node": "Préparer le brouillon",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extraire la demande",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer le brouillon": {
+      "main": [
+        [
+          {
+            "node": "Créer le brouillon (API Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Créer le brouillon (API Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Préparer la validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer la validation": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Statut : à valider": {
+      "main": [
+        [
+          {
+            "node": "Validation Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation Telegram": {
+      "main": [
+        [
+          {
+            "node": "Approuvé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approuvé ?": {
+      "main": [
+        [
+          {
+            "node": "Envoyer le brouillon",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Statut : à revoir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envoyer le brouillon": {
+      "main": [
+        [
+          {
+            "node": "Statut : envoyé",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chercher le dossier d’origine": {
+      "main": [
+        [
+          {
+            "node": "Traiter la relance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Traiter la relance": {
+      "main": [
+        [
+          {
+            "node": "Préparer le brouillon",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Marquer le dossier relancé",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Statut : à valider",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Statut : envoyé": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Statut : à revoir": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateId": "4722",
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}

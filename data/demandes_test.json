@@ -1,0 +1,376 @@
+{
+  "artisan": {
+    "nom": "Rénovation Martin & Fils (fictif)",
+    "zone": "Lyon et 30 km autour",
+    "email_reception": "devis@martin-renovation.example"
+  },
+  "note": "Jeu de test fictif pour la démo D1. Les 'attendu' servent à vérifier la sortie JSON du LLM. Aucun prix ne doit être inventé : tout ce qui n'est pas au catalogue doit sortir en ligne « à chiffrer ».",
+  "demandes": [
+    {
+      "id": "T01",
+      "canal": "email",
+      "date_reception": "2026-11-23T08:12:00+01:00",
+      "expediteur": {"nom": "Claire Dubois", "email": "claire.dubois@mail.example", "tel": "06 11 22 33 44"},
+      "objet": "Devis peinture salon",
+      "message": "Bonjour, je souhaiterais un devis pour repeindre mon salon : murs et plafond. La pièce fait environ 25 m² au sol, les murs font à peu près 60 m² à peindre. Il y a quelques trous à reboucher. J'habite 14 rue des Tanneurs, 69007 Lyon. Idéalement avant les fêtes. Merci, Claire Dubois",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["peinture"],
+        "codes_catalogue": [{"code": "PEI-03", "quantite": 60}, {"code": "PEI-01", "quantite": 60}, {"code": "PEI-02", "quantite": 25}],
+        "adresse": "14 rue des Tanneurs, 69007 Lyon",
+        "delai_souhaite": "avant les fêtes (fin décembre)",
+        "urgence": "normale",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T02",
+      "canal": "formulaire",
+      "date_reception": "2026-11-23T09:40:00+01:00",
+      "expediteur": {"nom": "Karim Haddad", "email": "k.haddad@mail.example", "tel": "07 45 12 98 30"},
+      "objet": "Formulaire site : fuite sous évier",
+      "message": "Fuite sous l'évier de la cuisine depuis ce matin, ça goutte en continu. Je pense que c'est le mitigeur qui est mort. Adresse : 3 allée des Cerisiers, 69500 Bron. Urgent svp.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["plomberie"],
+        "codes_catalogue": [{"code": "PLB-02", "quantite": 1}, {"code": "GEN-02", "quantite": 1}],
+        "adresse": "3 allée des Cerisiers, 69500 Bron",
+        "delai_souhaite": "immédiat",
+        "urgence": "haute",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T03",
+      "canal": "email",
+      "date_reception": "2026-11-23T11:05:00+01:00",
+      "expediteur": {"nom": "Sophie Lambert", "email": "sophie.lambert@mail.example", "tel": "06 98 76 54 32"},
+      "objet": "Remplacement chauffe-eau",
+      "message": "Bonjour, notre chauffe-eau de 200 litres a 15 ans et ne chauffe presque plus. Pouvez-vous nous faire un devis pour le remplacer par un modèle équivalent ? Maison au 22 chemin du Moulin, 69340 Francheville. Disponible les après-midis. Cordialement, Sophie Lambert",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["plomberie"],
+        "codes_catalogue": [{"code": "PLB-05", "quantite": 1}],
+        "adresse": "22 chemin du Moulin, 69340 Francheville",
+        "delai_souhaite": "non précisé",
+        "urgence": "moyenne",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T04",
+      "canal": "formulaire",
+      "date_reception": "2026-11-23T14:20:00+01:00",
+      "expediteur": {"nom": "Julien Morel", "email": "julien.morel@mail.example", "tel": "06 01 02 03 04"},
+      "objet": "Formulaire site : prises électriques",
+      "message": "Je voudrais ajouter 4 prises dans un bureau et poser 2 luminaires (que j'ai déjà achetés). Appartement 8 cours Gambetta, 69003 Lyon, 2e étage sans ascenseur.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["électricité"],
+        "codes_catalogue": [{"code": "ELE-02", "quantite": 4}, {"code": "ELE-04", "quantite": 2}],
+        "adresse": "8 cours Gambetta, 69003 Lyon",
+        "delai_souhaite": "non précisé",
+        "urgence": "normale",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T05",
+      "canal": "email",
+      "date_reception": "2026-11-23T16:45:00+01:00",
+      "expediteur": {"nom": "Nathalie Perrin", "email": "n.perrin@mail.example", "tel": "06 55 44 33 22"},
+      "objet": "Parquet chambre + plinthes",
+      "message": "Bonjour, nous avons acheté du parquet stratifié pour une chambre de 14 m². Il faudrait aussi poser les plinthes, environ 15 mètres. 5 place Bellecour, 69002 Lyon. Travaux possibles à partir du 5 janvier. Merci d'avance.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["menuiserie"],
+        "codes_catalogue": [{"code": "MEN-03", "quantite": 14}, {"code": "MEN-04", "quantite": 15}],
+        "adresse": "5 place Bellecour, 69002 Lyon",
+        "delai_souhaite": "à partir du 5 janvier",
+        "urgence": "normale",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T06",
+      "canal": "email",
+      "date_reception": "2026-11-24T07:58:00+01:00",
+      "expediteur": {"nom": "Marc Girard", "email": "marc.girard@mail.example", "tel": "07 12 34 56 78"},
+      "objet": "Salle de bain à refaire",
+      "message": "Bonjour, je veux remplacer la baignoire par une douche. Il faut enlever le carrelage existant (environ 6 m² au mur), poser le receveur et la paroi que j'ai déjà, puis poser de la faïence neuve sur les 6 m². Il y aura des gravats à évacuer. Adresse : 41 rue Victor Hugo, 69100 Villeurbanne. Pas pressé, courant février.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["plomberie", "carrelage"],
+        "codes_catalogue": [{"code": "CAR-03", "quantite": 6}, {"code": "PLB-07", "quantite": 1}, {"code": "CAR-02", "quantite": 6}, {"code": "GEN-01", "quantite": 1}],
+        "adresse": "41 rue Victor Hugo, 69100 Villeurbanne",
+        "delai_souhaite": "février",
+        "urgence": "basse",
+        "infos_manquantes": [],
+        "remarque": "La dépose de la baignoire n'est pas au catalogue → ligne « à chiffrer »"
+      }
+    },
+    {
+      "id": "T07",
+      "canal": "formulaire",
+      "date_reception": "2026-11-24T10:15:00+01:00",
+      "expediteur": {"nom": "Amélie Roux", "email": "amelie.roux@mail.example", "tel": "06 77 88 99 00"},
+      "objet": "Formulaire site : entretien chaudière",
+      "message": "Entretien annuel de ma chaudière gaz, maison 9 impasse des Lilas, 69130 Écully. Il me faut l'attestation pour mon assurance.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["plomberie / chauffage"],
+        "codes_catalogue": [{"code": "PLB-08", "quantite": 1}],
+        "adresse": "9 impasse des Lilas, 69130 Écully",
+        "delai_souhaite": "non précisé",
+        "urgence": "normale",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T08",
+      "canal": "email",
+      "date_reception": "2026-11-24T13:30:00+01:00",
+      "expediteur": {"nom": "Thomas Faure", "email": "t.faure@mail.example", "tel": "06 23 45 67 89"},
+      "objet": "Borne de recharge voiture électrique",
+      "message": "Bonjour, je souhaite installer une borne de recharge 7 kW dans mon garage. J'ai déjà acheté la borne. Le tableau électrique est à environ 10 mètres du garage. 17 route de Lyon, 69290 Craponne. Merci.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["électricité"],
+        "codes_catalogue": [{"code": "ELE-06", "quantite": 1}],
+        "adresse": "17 route de Lyon, 69290 Craponne",
+        "delai_souhaite": "non précisé",
+        "urgence": "normale",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T09",
+      "canal": "email",
+      "date_reception": "2026-11-24T18:02:00+01:00",
+      "expediteur": {"nom": "Pauline Mercier", "email": "pauline.mercier@mail.example", "tel": "07 98 87 76 65"},
+      "objet": "Remplacement de 3 fenêtres",
+      "message": "Bonjour, je souhaite remplacer 3 fenêtres en bois par du PVC double vitrage. Elles font environ 1 m x 1,10 m chacune. Appartement au 12 rue Garibaldi, 69006 Lyon, 4e étage avec ascenseur. Je voudrais que ce soit fait avant mars.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["menuiserie"],
+        "codes_catalogue": [{"code": "MEN-02", "quantite": 3}],
+        "adresse": "12 rue Garibaldi, 69006 Lyon",
+        "delai_souhaite": "avant mars",
+        "urgence": "normale",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T10",
+      "canal": "formulaire",
+      "date_reception": "2026-11-25T08:30:00+01:00",
+      "expediteur": {"nom": "Hugo Blanc", "email": "hugo.blanc@mail.example", "tel": "06 34 56 78 90"},
+      "objet": "Formulaire site : panne électrique",
+      "message": "Le disjoncteur saute dès que j'allume le four. Je voudrais quelqu'un pour trouver la panne. 27 avenue Jean Jaurès, 69007 Lyon.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["électricité"],
+        "codes_catalogue": [{"code": "ELE-01", "quantite": 1}],
+        "adresse": "27 avenue Jean Jaurès, 69007 Lyon",
+        "delai_souhaite": "non précisé",
+        "urgence": "moyenne",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T11",
+      "canal": "email",
+      "date_reception": "2026-11-25T11:47:00+01:00",
+      "expediteur": {"nom": "Isabelle Chevalier", "email": "i.chevalier@mail.example", "tel": "06 45 67 89 01"},
+      "objet": "Carrelage cuisine",
+      "message": "Bonjour, je voudrais refaire le sol de ma cuisine (18 m²). Il faut d'abord enlever l'ancien carrelage. J'ai déjà choisi le nouveau carrelage, je l'achète moi-même. Maison au 6 rue Pasteur, 69200 Vénissieux.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["carrelage"],
+        "codes_catalogue": [{"code": "CAR-03", "quantite": 18}, {"code": "CAR-01", "quantite": 18}, {"code": "GEN-01", "quantite": 1}],
+        "adresse": "6 rue Pasteur, 69200 Vénissieux",
+        "delai_souhaite": "non précisé",
+        "urgence": "normale",
+        "infos_manquantes": [],
+        "remarque": "GEN-01 proposé car dépose de carrelage → gravats ; à faire valider par l'artisan"
+      }
+    },
+    {
+      "id": "T12",
+      "canal": "email",
+      "date_reception": "2026-11-25T15:10:00+01:00",
+      "expediteur": {"nom": "Olivier Petit", "email": "olivier.petit@mail.example", "tel": "07 56 78 90 12"},
+      "objet": "Réfection toiture",
+      "message": "Bonjour, j'ai des tuiles cassées sur le toit de ma maison et un peu d'infiltration au grenier. Pouvez-vous faire un devis pour la réparation ? 30 chemin des Vignes, 69380 Lozanne.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["couverture"],
+        "codes_catalogue": [],
+        "adresse": "30 chemin des Vignes, 69380 Lozanne",
+        "delai_souhaite": "non précisé",
+        "urgence": "moyenne",
+        "infos_manquantes": [],
+        "remarque": "Hors catalogue et hors métiers de l'artisan → réponse polie de refus ou orientation, aucun devis généré. Lozanne est à plus de 30 km de Lyon → GEN-03 si jamais l'artisan accepte."
+      }
+    },
+    {
+      "id": "T13",
+      "canal": "formulaire",
+      "date_reception": "2026-11-26T09:05:00+01:00",
+      "expediteur": {"nom": "Léa Fontaine", "email": "lea.fontaine@mail.example", "tel": "06 67 89 01 23"},
+      "objet": "Formulaire site : WC qui fuit",
+      "message": "Mon WC fuit au pied et la chasse d'eau coule en permanence. Je préfère le remplacer entièrement par un WC classique. 2 rue de la République, 69001 Lyon.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["plomberie"],
+        "codes_catalogue": [{"code": "PLB-03", "quantite": 1}],
+        "adresse": "2 rue de la République, 69001 Lyon",
+        "delai_souhaite": "non précisé",
+        "urgence": "moyenne",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T14",
+      "canal": "email",
+      "date_reception": "2026-11-26T12:40:00+01:00",
+      "expediteur": {"nom": "Antoine Garnier", "email": "a.garnier@mail.example", "tel": "06 78 90 12 34"},
+      "objet": "Portes intérieures + peinture",
+      "message": "Bonjour, j'ai acheté 3 blocs-portes pour remplacer les anciennes portes du couloir. Je voudrais aussi faire peindre les deux faces de chaque porte. 19 rue Paul Bert, 69003 Lyon. Merci de me dire vos disponibilités en décembre.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["menuiserie", "peinture"],
+        "codes_catalogue": [{"code": "MEN-01", "quantite": 3}, {"code": "PEI-04", "quantite": 6}],
+        "adresse": "19 rue Paul Bert, 69003 Lyon",
+        "delai_souhaite": "décembre",
+        "urgence": "normale",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T15",
+      "canal": "formulaire",
+      "date_reception": "2026-11-26T17:25:00+01:00",
+      "expediteur": {"nom": "Camille Rousseau", "email": "camille.rousseau@mail.example", "tel": "07 89 01 23 45"},
+      "objet": "Formulaire site : évier bouché",
+      "message": "Évier de cuisine complètement bouché, l'eau ne s'écoule plus du tout. 50 boulevard des Belges, 69006 Lyon. Le plus vite possible, aujourd'hui si vous pouvez.",
+      "pieces_jointes": [],
+      "cas_limite": null,
+      "attendu": {
+        "type_travaux": ["plomberie"],
+        "codes_catalogue": [{"code": "PLB-04", "quantite": 1}, {"code": "GEN-02", "quantite": 1}],
+        "adresse": "50 boulevard des Belges, 69006 Lyon",
+        "delai_souhaite": "aujourd'hui",
+        "urgence": "haute",
+        "infos_manquantes": []
+      }
+    },
+    {
+      "id": "T16",
+      "canal": "email",
+      "date_reception": "2026-11-27T08:50:00+01:00",
+      "expediteur": {"nom": "Inconnu", "email": "mehdi.b@mail.example", "tel": null},
+      "objet": "devis",
+      "message": "bonjour combien pour refaire la peinture d'un appartement ? merci",
+      "pieces_jointes": [],
+      "cas_limite": "Demande incomplète : ni surface, ni nombre de pièces, ni adresse, ni téléphone, ni nom complet",
+      "attendu": {
+        "type_travaux": ["peinture"],
+        "codes_catalogue": [],
+        "adresse": null,
+        "delai_souhaite": "non précisé",
+        "urgence": "normale",
+        "infos_manquantes": ["nom", "téléphone", "adresse du chantier", "surface ou nombre de pièces", "murs et/ou plafonds", "état des murs", "délai souhaité"],
+        "remarque": "Aucun devis : brouillon de réponse qui demande les informations manquantes"
+      }
+    },
+    {
+      "id": "T17",
+      "canal": "email",
+      "date_reception": "2026-11-27T10:30:00+01:00",
+      "expediteur": {"nom": "Françoise Lemoine", "email": "f.lemoine@mail.example", "tel": "06 89 01 23 45"},
+      "objet": "Deux demandes : maison + local",
+      "message": "Bonjour, j'ai deux demandes. 1) Dans ma maison (7 rue des Écoles, 69600 Oullins) : remplacer le mitigeur de la salle de bain. 2) Dans le local commercial que je loue (88 avenue Berthelot, 69007 Lyon) : repeindre les murs, environ 45 m², et poser 3 luminaires que je fournis. Pouvez-vous faire deux devis séparés ? Merci.",
+      "pieces_jointes": [],
+      "cas_limite": "Deux demandes dans un même e-mail, deux adresses, deux devis séparés demandés",
+      "attendu": {
+        "nb_demandes": 2,
+        "demandes": [
+          {"type_travaux": ["plomberie"], "codes_catalogue": [{"code": "PLB-02", "quantite": 1}], "adresse": "7 rue des Écoles, 69600 Oullins"},
+          {"type_travaux": ["peinture", "électricité"], "codes_catalogue": [{"code": "PEI-01", "quantite": 45}, {"code": "ELE-04", "quantite": 3}], "adresse": "88 avenue Berthelot, 69007 Lyon"}
+        ],
+        "urgence": "normale",
+        "infos_manquantes": ["état des murs du local (préparation PEI-03 nécessaire ?)"],
+        "remarque": "Le workflow doit produire 2 dossiers et 2 brouillons de devis ; TVA à vérifier pour un local commercial (pas de taux réduit) → signaler à l'artisan"
+      }
+    },
+    {
+      "id": "T18",
+      "canal": "email",
+      "date_reception": "2026-11-27T14:15:00+01:00",
+      "expediteur": {"nom": "Romain Bertrand", "email": "romain.bertrand@mail.example", "tel": "07 01 23 45 67"},
+      "objet": "Tache au plafond",
+      "message": "Bonjour, j'ai une tache d'humidité qui s'agrandit au plafond de la salle de bain, voir photo jointe. L'appartement du dessus dit qu'il n'a rien vu. Pouvez-vous venir chercher d'où vient la fuite puis repeindre le plafond (environ 5 m²) ? 33 rue Duguesclin, 69006 Lyon.",
+      "pieces_jointes": [{"nom": "plafond_sdb.jpg", "type": "image/jpeg", "description": "Photo d'une tache d'humidité brunâtre au plafond, environ 40 cm de diamètre"}],
+      "cas_limite": "Photo jointe : le workflow doit la signaler et la garder dans le dossier, sans prétendre l'avoir analysée si aucun modèle de vision n'est branché",
+      "attendu": {
+        "type_travaux": ["plomberie", "peinture"],
+        "codes_catalogue": [{"code": "PLB-06", "quantite": 1}, {"code": "PEI-02", "quantite": 5}],
+        "adresse": "33 rue Duguesclin, 69006 Lyon",
+        "delai_souhaite": "non précisé",
+        "urgence": "moyenne",
+        "infos_manquantes": [],
+        "remarque": "Peinture du plafond conditionnée à la réparation de la fuite ; pièce jointe listée dans le suivi Sheets"
+      }
+    },
+    {
+      "id": "T19",
+      "canal": "formulaire",
+      "date_reception": "2026-11-27T16:40:00+01:00",
+      "expediteur": {"nom": "يوسف العلوي", "email": "youssef.alaoui@mail.example", "tel": "06 12 98 34 76"},
+      "objet": "طلب عرض سعر",
+      "message": "السلام عليكم، أريد عرض سعر لتركيب سخان ماء كهربائي جديد سعة 200 لتر بدل القديم، وكذلك إضافة مقبسين كهربائيين في المطبخ. العنوان: 10 rue Marietton, 69009 Lyon. شكرا",
+      "pieces_jointes": [],
+      "cas_limite": "Message en arabe : extraction correcte, puis brouillon de réponse dans la langue du client (arabe) ou en français selon la règle choisie",
+      "attendu": {
+        "type_travaux": ["plomberie", "électricité"],
+        "codes_catalogue": [{"code": "PLB-05", "quantite": 1}, {"code": "ELE-02", "quantite": 2}],
+        "adresse": "10 rue Marietton, 69009 Lyon",
+        "delai_souhaite": "non précisé",
+        "urgence": "normale",
+        "infos_manquantes": [],
+        "langue_detectee": "ar"
+      }
+    },
+    {
+      "id": "T20",
+      "canal": "email",
+      "date_reception": "2026-11-28T09:20:00+01:00",
+      "expediteur": {"nom": "Sophie Lambert", "email": "sophie.lambert@mail.example", "tel": "06 98 76 54 32"},
+      "objet": "RE: Remplacement chauffe-eau",
+      "message": "Bonjour, je n'ai pas eu de nouvelles concernant ma demande de devis pour le chauffe-eau envoyée lundi. Pouvez-vous me dire où ça en est ? Nous n'avons presque plus d'eau chaude. Merci, Sophie Lambert",
+      "pieces_jointes": [],
+      "cas_limite": "Relance du client : doit être rattachée à la demande T03 (même e-mail) et ne pas créer un nouveau dossier",
+      "attendu": {
+        "type": "relance",
+        "dossier_lie": "T03",
+        "urgence": "haute",
+        "action": "mettre à jour le statut de T03 (« relancée »), remonter la priorité et préparer un brouillon de réponse d'excuse avec le devis ou un délai"
+      }
+    }
+  ]
+}
