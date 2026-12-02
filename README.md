@@ -93,7 +93,7 @@ Google Docs · Google Drive · Telegram Bot API
 ## Auteur
  
 **Ahmed Znouda** – Développeur Full-Stack & Automatisation IA
-[ahmedznouda.info](https://ahmedznouda.info) ·
+[ahmedznouda.info](https://ahmedznouda.com) ·
 [LinkedIn](https://www.linkedin.com/in/ahmedznouda)
  
 Les données de ce dépôt (entreprise, clients, prix) sont fictives.
